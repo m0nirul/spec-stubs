@@ -1,31 +1,44 @@
 import argparse
 import sys
-from .parser import load_spec, SpecParsingError
+from pathlib import Path
+from .parser import load_spec_file, parse_spec_data, SpecParsingError
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate customizable mock API servers from OpenAPI specifications."
+        description="Generate customizable mock API servers directly from OpenAPI specifications.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     parser.add_argument(
-        '--spec', '-s',
+        "spec_path",
+        type=Path, # Use pathlib.Path for argument type
+        help="Path to the OpenAPI/Swagger specification file (YAML or JSON)."
+    )
+    parser.add_argument(
+        "--host",
         type=str,
-        required=True,
-        help='Path to the OpenAPI/Swagger specification file (YAML or JSON).'
+        default="127.0.0.1",
+        help="Host address for the mock server."
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help="Port for the mock server."
     )
 
     args = parser.parse_args()
 
     try:
-        print(f"Loading OpenAPI spec from: {args.spec}")
-        spec = load_spec(args.spec)
-        print("OpenAPI specification loaded successfully!")
-        if 'info' in spec and 'title' in spec['info']:
-            print(f"  Title: {spec['info']['title']}")
-        if 'info' in spec and 'version' in spec['info']:
-            print(f"  Version: {spec['info']['version']}")
+        print(f"Loading specification from: {args.spec_path}")
+        raw_spec_data = load_spec_file(args.spec_path)
+        print("Specification file loaded successfully. Validating...")
+        spec_data = parse_spec_data(raw_spec_data)
+        print("Specification validated successfully!")
 
-        # Placeholder for future server generation logic
-        # For now, just confirm successful loading
+        # Placeholder for server startup logic in future commits
+        print(f"Starting mock server at http://{args.host}:{args.port}/ (not implemented yet)")
+        # For demonstration purposes, print a snippet of the loaded spec
+        print(f"Loaded spec data (first 100 chars): {str(spec_data)[:100]}{'...' if len(str(spec_data)) > 100 else ''}")
 
     except FileNotFoundError as e:
         print(f"Error: {e}", file=sys.stderr)
@@ -37,5 +50,5 @@ def main():
         print(f"An unexpected error occurred: {e}", file=sys.stderr)
         sys.exit(1)
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
