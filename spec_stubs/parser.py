@@ -1,69 +1,73 @@
 import json
 import yaml
 from pathlib import Path
-from typing import Dict, Any, Union
 
-class SpecParsingError(Exception):
-    """Custom exception for errors during OpenAPI specification parsing."""
-    pass
-
-def load_spec_file(filepath: Union[str, Path]) -> Dict[str, Any]:
+class OpenAPISpec:
     """
-    Loads an OpenAPI/Swagger specification from a given file path.
-
-    Args:
-        filepath: The path to the OpenAPI specification file (JSON or YAML).
-
-    Returns:
-        A dictionary representing the loaded OpenAPI specification.
-
-    Raises:
-        FileNotFoundError: If the specified file does not exist.
-        SpecParsingError: If the file content is malformed JSON/YAML or
-                          if the file type is unsupported.
+    Encapsulates a parsed OpenAPI specification, providing structured access
+    to its components.
     """
-    spec_path = Path(filepath)
-    if not spec_path.exists():
-        raise FileNotFoundError(f"Specification file not found: {spec_path}")
+    def __init__(self, raw_spec: dict):
+        if not isinstance(raw_spec, dict):
+            raise ValueError("Raw spec must be a dictionary.")
+        self._raw_spec = raw_spec
+
+    @property
+    def info(self) -> dict:
+        """Returns the 'info' object of the spec."""
+        return self._raw_spec.get('info', {})
+
+    @property
+    def paths(self) -> dict:
+        """Returns the 'paths' object of the spec."""
+        return self._raw_spec.get('paths', {})
+
+    @property
+    def components(self) -> dict:
+        """Returns the 'components' object of the spec."""
+        return self._raw_spec.get('components', {})
+
+    def get_raw_spec(self) -> dict:
+        """Returns the complete raw specification dictionary."""
+        return self._raw_spec
+
+    def __repr__(self):
+        title = self.info.get('title', 'Untitled API')
+        version = self.info.get('version', 'unknown')
+        return f"<OpenAPISpec: {title} v{version}>"
+
+
+def load_spec_file(file_path: str) -> dict:
+    """
+    Loads an OpenAPI specification from a given file path.
+    Supports YAML and JSON formats.
+    """
+    path = Path(file_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Specification file not found: '{file_path}'")
 
     try:
-        with open(spec_path, 'r', encoding='utf-8') as f:
-            if spec_path.suffix.lower() in ('.json'):
-                return json.load(f)
-            elif spec_path.suffix.lower() in ('.yaml', '.yml'):
+        with open(path, 'r', encoding='utf-8') as f:
+            if path.suffix.lower() in ('.yaml', '.yml'):
                 return yaml.safe_load(f)
+            elif path.suffix.lower() == '.json':
+                return json.load(f)
             else:
-                raise SpecParsingError(
-                    f"Unsupported specification file type: {spec_path.suffix}. "
-                    "Only JSON and YAML files are supported."
+                raise ValueError(
+                    f"Unsupported file format for '{path.name}'. "
+                    "Must be YAML (.yaml, .yml) or JSON (.json)."
                 )
-    except (json.JSONDecodeError, yaml.YAMLError) as e:
-        raise SpecParsingError(f"Error parsing specification file '{spec_path}': {e}") from e
+    except yaml.YAMLError as e:
+        raise ValueError(f"Error parsing YAML specification: {e}") from e
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Error parsing JSON specification: {e}") from e
     except Exception as e:
-        # Catch any other unexpected file handling errors
-        raise SpecParsingError(f"An unexpected error occurred while loading '{spec_path}': {e}") from e
+        raise ValueError(f"An unexpected error occurred while loading specification: {e}") from e
 
 
-def parse_spec_data(spec_data: Dict[str, Any]) -> Dict[str, Any]:
+def parse_spec(file_path: str) -> OpenAPISpec:
     """
-    Performs initial validation and processing of the loaded OpenAPI specification data.
-    This function can be extended for deeper validation in future commits.
-
-    Args:
-        spec_data: The dictionary representing the loaded OpenAPI specification.
-
-    Returns:
-        The validated and processed OpenAPI specification data.
-
-    Raises:
-        SpecParsingError: If the basic structure of the spec data is invalid.
+    Parses an OpenAPI specification from a file and returns an OpenAPISpec object.
     """
-    if not isinstance(spec_data, dict):
-        raise SpecParsingError("OpenAPI specification must be a dictionary.")
-    if "openapi" not in spec_data and "swagger" not in spec_data:
-        raise SpecParsingError(
-            "Specification is missing 'openapi' or 'swagger' root key. "
-            "Is this a valid OpenAPI/Swagger specification?"
-        )
-    # Future commits will add more detailed validation here.
-    return spec_data
+    raw_spec = load_spec_file(file_path)
+    return OpenAPISpec(raw_spec)
